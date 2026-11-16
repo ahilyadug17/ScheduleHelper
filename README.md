@@ -1,0 +1,170 @@
+# CourseCraft
+
+*(working name — change it)*
+
+A schedule-building tool for Cornell students. You pick the classes you're
+interested in, tell it when you can't have class, and it builds every schedule
+that actually works — ranked by difficulty, workload, peer reviews, and whether
+your prelims all land in the same week.
+
+---
+
+## The problem
+
+Choosing classes at Cornell means holding five things in your head at once:
+
+- Which courses fit together without time conflicts
+- Which ones are reasonable versus brutal
+- What people who took them actually say
+- When the prelims are, and whether three of them collide in October
+- Whether the whole thing is a schedule you'd want to live in
+
+The Class Roster tells you when classes meet. It doesn't tell you whether the
+combination is survivable. Everyone solves this by hand, on paper or in a
+spreadsheet, every single semester, badly — and then finds out in week eight
+that they have three prelims in four days.
+
+CourseCraft does the combinatorics and the judgment in one place.
+
+---
+
+## What it does
+
+**1. Build a shortlist**
+Search the roster by subject, level, or keyword. Add anything interesting to a
+shortlist — more courses than you could possibly take. That's the point.
+
+**2. Set your constraints**
+The stuff you actually care about:
+- No class before 10am
+- Nothing on Friday
+- Protect Tuesday/Thursday afternoons (club, job, practice)
+- Credit range: 12–18
+- Must include a specific course
+
+**3. Get every valid schedule**
+It generates all non-conflicting combinations from your shortlist that satisfy
+your constraints, then ranks them. Not one suggestion — all of them, sorted, so
+you can see the tradeoffs instead of guessing.
+
+**4. See what each schedule costs you**
+Every generated schedule shows:
+- Average difficulty and total workload
+- Prelim calendar, with collision weeks flagged in red
+- Earliest start time, number of days on campus, longest gap
+- Requirements satisfied (distribution codes, etc.)
+
+**5. Difficulty and reviews**
+Each course carries a difficulty rating and workload estimate contributed by
+students who took it, plus short written reviews. Not a 1-to-5 star average —
+the useful fields are *hours per week*, *how much the final is worth*, and
+*would you take it again*.
+
+**6. Drag it into your real schedule**
+Once you pick one, export it so you can actually enroll — a list of course
+numbers and section numbers in the order you need them, ready for the enrollment
+window.
+
+---
+
+## Where the data comes from
+
+**Course and schedule data: Cornell's public API.**
+Cornell publishes a documented, read-only Class Roster API. It returns scheduled
+classes as JSON, including meeting times, descriptions, prerequisites, and
+distribution codes, and the schedule data is refreshed daily. Base URL is
+`https://classes.cornell.edu/api/2.0/`, and the main endpoint is
+`search/classes`, which needs a roster code like `FA25` or `SP26` plus a subject
+like `AEM`.
+
+**Important: the docs ask for no more than one request per second.** Respect
+that. Pull the roster once, cache it locally, and work from the cache. Don't hit
+their server every time someone loads the page — that's both rude and the fastest
+way to get blocked.
+
+**Difficulty and reviews: contributed by users.**
+This has to be its own data, submitted through the site. Don't scrape existing
+review sites — their terms generally prohibit it, and it's the kind of thing that
+gets a project shut down rather than praised.
+
+**Prelim dates: contributed by users.**
+This is the hard one and worth being honest about up front. Prelim dates aren't
+in the roster API — they live in syllabi, and most Cornell syllabi require a
+NetID to view, with publicly-visible ones becoming NetID-only once a roster is
+archived. So prelim dates have to come from students entering them, which means
+this feature is empty until people use it.
+
+---
+
+## Scope: what to build first
+
+The temptation is to build all six features. Don't.
+
+### v1 — the conflict solver
+Shortlist in, valid schedules out. Hardcode the course data if you have to.
+No reviews, no prelims, no accounts, no database. One page.
+
+This alone is useful enough to use yourself for spring enrollment, and it's the
+part that definitely works regardless of whether anyone else ever shows up.
+
+### v2 — real roster data
+Wire up the Cornell API so you can search live instead of typing course times by
+hand. Cache it.
+
+### v3 — constraints and ranking
+Time windows, protected blocks, credit limits. Rank the output.
+
+### v4 — the social layer
+Reviews, difficulty ratings, prelim dates. Accounts. A database.
+
+v4 is where this stops being a weekend project. It's also where the real value
+is, so the question to answer before starting it is below.
+
+---
+
+## The real risk
+
+**Cold start.** Features 5 and 6 are only good if hundreds of students have
+already contributed reviews and prelim dates. On day one, nobody has. An empty
+review site looks broken and people don't come back.
+
+Options, none of them free:
+- Seed it yourself with the courses you and your friends have taken
+- Launch to one audience first — a club, a major, a class year — so the data is
+  dense in one place instead of thin everywhere
+- Make v1 so useful on its own that people come for the solver and contribute
+  reviews as a side effect
+
+The third one is the strategy. It's also the reason to build the solver first.
+
+---
+
+## Tech
+
+Keep it boring.
+
+- **v1:** a single HTML file. Opens in a browser, no server, no install. Data in
+  the browser's local storage.
+- **v2–v3:** add a small script to pull and cache roster data.
+- **v4:** needs a real backend and database. Decide that when you get there, not
+  now.
+
+---
+
+## Open questions
+
+- How are difficulty and workload actually measured? "Hours per week" is
+  answerable; "hard" isn't.
+- Does the ranking need to be one score, or is showing the tradeoffs better?
+- How do you handle a course that's great with one professor and miserable with
+  another?
+- What stops review spam once this is public?
+- Does it need to handle labs, discussion sections, and multi-section courses in
+  v1, or can that wait? (It probably can't — a lot of Cornell courses have them.)
+
+---
+
+## Status
+
+Idea stage. Nothing built yet. Next step is v1: the conflict solver, with
+hardcoded data, for spring 2027 enrollment.
