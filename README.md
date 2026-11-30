@@ -164,7 +164,57 @@ Keep it boring.
 
 ---
 
+## Refreshing the course data
+
+The page ships with the course data baked in, so it works even when opened
+straight from disk. Two steps to update it, both in `tools/`:
+
+```bash
+# 1. download the roster (run this on your own machine, one subject at a time)
+cd ~/Downloads && mkdir -p roster && cd roster
+for S in AEM ECON MATH STSCI ASIAN; do
+  curl -s -o "$S.json" "https://classes.cornell.edu/api/2.0/search/classes.json?roster=SP27&subject=$S"
+  sleep 1
+done
+
+# 2. convert and rebuild
+python3 -I tools/build_courses.py courses.json ~/Downloads/roster/*.json
+python3 -I tools/build_app.py index.template.html courses.json index.html
+```
+
+Edit `index.template.html`, never `index.html` — the latter is generated and
+your changes to it get overwritten on the next build.
+
+The one-second `sleep` is not optional: Cornell's API docs ask for no more than
+one request per second.
+
+**Current data:** spring 2027 (`SP27`), 198 undergraduate courses, 265 sections,
+across AEM, ECON, MATH, STSCI and ASIAN.
+
+**Known gaps in the converter:**
+
+- Only the primary meeting (lecture or seminar) is kept. Courses with a required
+  discussion or lab section are scheduled on their lecture time alone, so the
+  discussion could still collide with something. This is the biggest correctness
+  hole and the next thing worth fixing.
+- Courses with no published meeting time — independent study, research credit —
+  are dropped. 19 of them in the current pull.
+- Graduate courses are filtered out.
+
 ## Status
 
-Idea stage. Nothing built yet. Next step is v1: the conflict solver, with
-hardcoded data, for spring 2027 enrollment.
+v2 built and deployed.
+
+- Course search over real roster data, with credits, instructor, section
+  numbers and open/closed status
+- Conflict solver: all valid schedules from a shortlist, respecting time window,
+  free days, credit range and pinned courses
+- Ranking by late starts, compact days, fewest days on campus, or workload
+- Prelim collision detection, flagging 3+ prelims in one week
+- Weekly grid on desktop, day-by-day list on mobile
+- Everything persists in the browser
+
+**Next:** discussion and lab sections (see gaps above), then the social layer —
+contributed difficulty ratings and prelim dates. The cold-start problem in the
+section above is still unsolved, and it's the thing to think about before
+building v4.
