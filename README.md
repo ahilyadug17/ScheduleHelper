@@ -185,9 +185,13 @@ That's it — no build step for the page. `index.html` is edited directly.
 The one-second `sleep` is not optional: Cornell's API docs ask for no more than
 one request per second.
 
-**Current data:** spring 2027 (`SP27`), 633 undergraduate courses, 1,585
+**Current data:** spring 2027 (`SP27`), 889 undergraduate courses, 2,289
 scheduling options, across AEM, AMST, ANTHR, ARTH, ASIAN, BIOG, BIOMG, CHEM,
-COMM, CS, ECON, ENGL, GOVT, HADM, HIST, MATH and STSCI.
+COMM, CS, ECON, ENGL, GOVT, HADM, HIST, ILRLE, INFO, MATH, MUSIC, NBA, NS, PHIL,
+PHYS, PSYCH, PUBPOL, SOC, SPAN and STSCI.
+
+Mostly-graduate subjects come through thin — NBA yields 3 undergraduate courses —
+because graduate courses are filtered out.
 
 Supplying the same subject twice is fine — duplicate course codes are merged,
 keeping whichever copy has more scheduling options.
@@ -209,7 +213,7 @@ of one section per required component, within a single enrollment group, that
 doesn't collide with itself. The solver treats an option as atomic — pick it and
 you've committed to every meeting in it.
 
-That makes a real difference. 148 of the 633 courses need more than one meeting.
+That makes a real difference. 232 of the 889 courses need more than one meeting.
 MATH 1110 has 24 options, not 8 sections. And ECON 3030's lecture is Tuesday /
 Thursday while every one of its discussion sections is Friday-only — so for
 anyone wanting Fridays free, that course does not fit, which a lecture-only model
@@ -218,12 +222,16 @@ would get wrong.
 **Known gaps in the converter:**
 
 - Courses with no published meeting time — independent study, research credit —
-  are dropped. 80 of them in the current pull.
-- 23 courses have a required component with no published time. The course is still
+  are dropped. 128 of them in the current pull.
+- 31 courses have a required component with no published time. The course is still
   offered, with the components that do have times, and flagged in the shortlist
   so you know something isn't being scheduled.
 - Options are capped at 60 per course, which only bites on courses with many
-  lecture × discussion combinations.
+  lecture × discussion combinations (MATH 1920 and several PHYS courses hit it).
+- The solver stops after 20,000 valid schedules. That cap truncates in
+  enumeration order rather than by score, so a tight one silently hides better
+  schedules — at 400 the top-ranked result on a heavy shortlist scored 32 where
+  uncapped it scored 38. 20,000 takes about 140ms and the UI says when it's hit.
 - Graduate courses are filtered out.
 
 ## Status

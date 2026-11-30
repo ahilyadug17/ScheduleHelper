@@ -524,7 +524,10 @@ function solve(){
     ))
   }));
   const impossible=pool.filter(c=>c.required&&!c.ok.length);
-  const out=[]; const CAP=400;
+  // The cap has to be generous: it truncates in enumeration order, not score
+  // order, so a tight cap silently hides better schedules. At 400 the top-ranked
+  // result scored 32 on a heavy shortlist; uncapped it was 38. 20k runs in ~140ms.
+  const out=[]; const CAP=20000;
 
   (function walk(i,picked,cr){
     if(out.length>=CAP)return;
@@ -662,7 +665,7 @@ function show(res){
     $('count').textContent=''; return;
   }
   $('count').textContent=`${res.out.length} valid schedule${res.out.length===1?'':'s'}`+
-    (res.out.length>=400?' (capped at 400)':'')+` · top ${scored.length} shown`;
+    (res.out.length>=20000?' (capped — narrow your shortlist)':'')+` · top ${scored.length} shown`;
   R.innerHTML='';
   scored.forEach((x,i)=>{
     const d=document.createElement('div');
