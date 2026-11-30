@@ -256,11 +256,11 @@ let courses=[], pendingSecs=[], selDays=new Set(), offDays=new Set(), openIdx=-1
 
 /* ---------- storage ---------- */
 function save(){
-  try{localStorage.setItem('coursecraft2',JSON.stringify({courses,off:[...offDays]}));}catch(e){}
+  try{localStorage.setItem('coursecraft3',JSON.stringify({courses,off:[...offDays]}));}catch(e){}
 }
 function load(){
   try{
-    const d=JSON.parse(localStorage.getItem('coursecraft2')||'null');
+    const d=JSON.parse(localStorage.getItem('coursecraft3')||'null');
     if(d){
       courses=(d.courses||[]).map(c=>({diff:0,hours:0,prelims:[],...c}));
       (d.off||[]).forEach(x=>offDays.add(x));
@@ -330,13 +330,13 @@ function renderHits(){
   H.className='hits';
   H.innerHTML=hits.map(c=>{
     const added=courses.some(x=>x.code===c.code);
-    const sl=c.secs.slice(0,3).map(s=>
-      s.days.join('')+' '+pretty(s.s)+(s.status==='C'?' (closed)':'')).join(' · ');
+    const lec=primaryTimes(c), extra=extraComps(c);
     return `<div class="hit${added?' added':''}" data-code="${c.code}">
       <div class="hitcode">${c.code}<span class="pill">${c.credits} cr</span>
         ${added?'<span class="pill">added</span>':''}</div>
       <div class="hitname">${c.name||''}</div>
-      <div class="hitsec">${sl}${c.secs.length>3?' · +'+(c.secs.length-3)+' more':''}</div>
+      <div class="hitsec">${lec.slice(0,3).join(' · ')}${lec.length>3?' · +'+(lec.length-3):''}
+        ${extra.length?'<br>+ '+extra.join(' + ')+' to pick':''}</div>
     </div>`;
   }).join('');
   H.querySelectorAll('.hit').forEach(el=>{
@@ -344,13 +344,35 @@ function renderHits(){
     el.onclick=()=>addFromRoster(el.dataset.code);
   });
 }
+/* distinct meeting times of the primary component (the lecture), for display */
+function primaryTimes(c){
+  const seen=new Set(), out=[];
+  (c.opts||[]).forEach(o=>o.parts.forEach(p=>{
+    if(p.comp!==c.primary)return;
+    const k=p.days.join('')+' '+pretty(p.s);
+    if(seen.has(k))return;
+    seen.add(k);
+    out.push(k+(p.status==='C'?' (closed)':''));
+  }));
+  return out;
+}
+/* which other components you also have to attend, e.g. ['DIS'] */
+function extraComps(c){
+  const s=new Set();
+  (c.opts||[]).forEach(o=>o.parts.forEach(p=>{ if(p.comp!==c.primary)s.add(p.comp); }));
+  return [...s];
+}
+const COMPNAME={LEC:'lecture',DIS:'discussion',LAB:'lab',SEM:'seminar',
+  STU:'studio',TUT:'tutorial',PRJ:'project',FLD:'field work'};
+
 function addFromRoster(code){
   const c=ROSTER.courses.find(x=>x.code===code);
   if(!c||courses.some(x=>x.code===code))return;
   courses.push({
     code:c.code, name:c.name, credits:c.credits, distr:c.distr||[],
+    primary:c.primary||'', partial:c.partial||[],
     diff:0, hours:0, prelims:[], required:false,
-    secs:c.secs.map(s=>({days:s.days,s:s.s,e:s.e,sec:s.sec,status:s.status,instr:s.instr}))
+    opts:c.opts.map(o=>({credits:o.credits,parts:o.parts.map(p=>({...p}))}))
   });
   render(); save(); renderHits();
 }
@@ -379,7 +401,8 @@ function grabSection(){
   if(!selDays.size){alert('Pick at least one meeting day.');return null;}
   const s=mins($('start').value), e=mins($('end').value);
   if(!(e>s)){alert('End time has to be after the start time.');return null;}
-  return {days:[...selDays].sort((a,b)=>DAYS.indexOf(a)-DAYS.indexOf(b)),s,e,sec:'',status:'',instr:''};
+  return {comp:'LEC',days:[...selDays].sort((a,b)=>DAYS.indexOf(a)-DAYS.indexOf(b)),
+    s,e,sec:'',status:'',instr:''};
 }
 function clearDayPicker(){
   selDays.clear();
@@ -395,8 +418,10 @@ $('addCourse').onclick=()=>{
   let secs=[...pendingSecs];
   if(selDays.size){const s=grabSection(); if(s)secs.push(s);}
   if(!secs.length){alert('Add at least one section (days + times).');return;}
-  courses.push({code,name:$('cname').value.trim(),credits:+$('credits').value||0,
-    distr:[],diff:0,hours:0,prelims:[],required:false,secs});
+  const cr=+$('credits').value||0;
+  courses.push({code,name:$('cname').value.trim(),credits:cr,
+    distr:[],primary:'LEC',partial:[],diff:0,hours:0,prelims:[],required:false,
+    opts:secs.map(s=>({credits:cr,parts:[s]}))});
   pendingSecs=[]; clearDayPicker();
   $('code').value=''; $('cname').value='';
   showPending(); render(); save();
@@ -424,9 +449,12 @@ function render(){
           <button class="ghost" data-x="${i}">&times;</button>
         </div>
       </div>
-      ${c.secs.slice(0,4).map(s=>`<div class="sec">${s.days.join('')} ${pretty(s.s)}&ndash;${pretty(s.e)}`
-        +`${s.sec?' §'+s.sec:''}${s.instr?' '+s.instr:''}${s.status==='C'?' (closed)':''}</div>`).join('')}
-      ${c.secs.length>4?`<div class="sec">+${c.secs.length-4} more sections</div>`:''}
+      ${primaryTimes(c).slice(0,4).map(t=>`<div class="sec">${t}</div>`).join('')}
+      ${primaryTimes(c).length>4?`<div class="sec">+${primaryTimes(c).length-4} more lecture times</div>`:''}
+      ${extraComps(c).length?`<div class="sec">+ ${extraComps(c).map(x=>COMPNAME[x]||x).join(' + ')}
+        &middot; ${c.opts.length} combination${c.opts.length===1?'':'s'}</div>`:''}
+      ${(c.partial&&c.partial.length)?`<div class="sec" style="color:var(--bad)">
+        ${c.partial.map(x=>COMPNAME[x]||x).join(', ')} has no published time &mdash; not scheduled</div>`:''}
       <div class="meta">
         <span>diff</span>
         <select data-diff="${i}" style="flex:0 0 68px">
@@ -465,12 +493,13 @@ function solve(){
   const minCr=+$('minCr').value, maxCr=+$('maxCr').value;
   const openOnly=$('openOnly').checked;
 
+  // an option is atomic: take the course and you attend every meeting in it
   const pool=courses.map(c=>({
     ...c,
-    ok:c.secs.filter(s=>
-      s.s>=earliest && s.e<=latest && !s.days.some(d=>offDays.has(d)) &&
-      (!openOnly || s.status!=='C')
-    )
+    ok:(c.opts||[]).filter(o=>o.parts.every(p=>
+      p.s>=earliest && p.e<=latest && !p.days.some(d=>offDays.has(d)) &&
+      (!openOnly || p.status!=='C')
+    ))
   }));
   const impossible=pool.filter(c=>c.required&&!c.ok.length);
   const out=[]; const CAP=400;
@@ -482,10 +511,13 @@ function solve(){
       return;
     }
     const c=pool[i];
-    for(const s of c.ok){
-      const blk={...s,code:c.code,name:c.name,diff:c.diff,hours:c.hours,prelims:c.prelims||[]};
-      if(picked.every(p=>!overlap(p,blk))){
-        picked.push(blk); walk(i+1,picked,cr+c.credits); picked.pop();
+    for(const o of c.ok){
+      const blks=o.parts.map(p=>({...p,code:c.code,name:c.name,
+        diff:c.diff,hours:c.hours,prelims:c.prelims||[]}));
+      if(blks.every(b=>picked.every(p=>!overlap(p,b)))){
+        blks.forEach(b=>picked.push(b));
+        walk(i+1,picked,cr+(o.credits||c.credits));
+        blks.forEach(()=>picked.pop());
       }
     }
     if(!c.required) walk(i+1,picked,cr);
@@ -507,18 +539,25 @@ function measure(sch){
     onCampus += b[b.length-1].e-b[0].s;
     for(let i=1;i<b.length;i++) gap+=Math.max(0,b[i].s-b[i-1].e);
   });
-  const rated=sch.picks.filter(p=>p.diff>0);
+  // one course can contribute several blocks (lecture + discussion), so count
+  // difficulty, hours and prelims once per course, not once per meeting
+  const byCourse=new Map();
+  sch.picks.forEach(p=>{ if(!byCourse.has(p.code)) byCourse.set(p.code,p); });
+  const uniq=[...byCourse.values()];
+
+  const rated=uniq.filter(p=>p.diff>0);
   const avgDiff = rated.length ? rated.reduce((a,p)=>a+p.diff,0)/rated.length : 0;
-  const totHours = sch.picks.reduce((a,p)=>a+(p.hours||0),0);
+  const totHours = uniq.reduce((a,p)=>a+(p.hours||0),0);
 
   const weeks={};
-  sch.picks.forEach(p=>(p.prelims||[]).forEach(iso=>{
+  uniq.forEach(p=>(p.prelims||[]).forEach(iso=>{
     const k=weekKey(iso); if(!k)return;
     (weeks[k]=weeks[k]||[]).push({code:p.code,iso});
   }));
   const weekList=Object.keys(weeks).sort().map(k=>({key:k,items:weeks[k]}));
   const worstWeek=weekList.reduce((m,w)=>Math.max(m,w.items.length),0);
-  return {daysOn,firstStart,gap,onCampus,byDay,avgDiff,totHours,weekList,worstWeek};
+  return {daysOn,firstStart,gap,onCampus,byDay,avgDiff,totHours,weekList,worstWeek,
+          nCourses:uniq.length};
 }
 const clamp=v=>Math.min(100,Math.max(0,v));
 function scoreOf(m,pref){
@@ -610,6 +649,7 @@ function show(res){
     d.innerHTML=`<div class="shead">
         <div class="score">${x.score}</div>
         <div class="stats">
+          <span><b>${x.m.nCourses}</b> courses</span>
           <span><b>${x.s.credits}</b> cr</span>
           <span><b>${x.m.daysOn}</b> days</span>
           <span>from <b>${pretty(x.m.firstStart)}</b></span>
@@ -621,7 +661,8 @@ function show(res){
         </div>
       </div>
       <div class="courselist">${x.s.picks.map(p=>
-        `<span>${p.code} ${p.days.join('')} ${pretty(p.s)}</span>`).join('')}</div>
+        `<span>${p.code}${p.comp&&p.comp!=='LEC'&&p.comp!=='SEM'?' '+p.comp:''} `
+        +`${p.days.join('')} ${pretty(p.s)}</span>`).join('')}</div>
       ${open?`<div class="detail"><h3>Week at a glance</h3>${weekGrid(x.m)}${dayList(x.m)}</div>
               ${prelimBlock(x.m)}
               <div class="acts"><button data-copy="1">Copy course list</button></div>`:''}`;
@@ -629,7 +670,8 @@ function show(res){
       if(ev.target.dataset.copy!==undefined){
         ev.stopPropagation();
         const txt=x.s.picks.map(p=>
-          `${p.code}${p.sec?' §'+p.sec:''}  ${p.days.join('')} ${pretty(p.s)}-${pretty(p.e)}`).join('\n');
+          `${p.code}  ${p.comp||''} ${p.sec?'§'+p.sec:''}  `
+          +`${p.days.join('')} ${pretty(p.s)}-${pretty(p.e)}`).join('\n');
         navigator.clipboard?.writeText(txt).then(
           ()=>{ev.target.textContent='Copied';setTimeout(()=>ev.target.textContent='Copy course list',1400);},
           ()=>{ev.target.textContent='Copy blocked — select the list above';}

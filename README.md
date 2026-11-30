@@ -191,30 +191,47 @@ one request per second.
 **Current data:** spring 2027 (`SP27`), 198 undergraduate courses, 265 sections,
 across AEM, ECON, MATH, STSCI and ASIAN.
 
+### How a course is modeled
+
+A Cornell course is not one section. It's an enrollment group that requires one
+section of each required component — usually a lecture plus a discussion,
+sometimes a lab as well. Taking the course means attending all of them.
+
+So the converter doesn't emit sections. It emits **options**: every combination
+of one section per required component, within a single enrollment group, that
+doesn't collide with itself. The solver treats an option as atomic — pick it and
+you've committed to every meeting in it.
+
+That makes a real difference. 50 of the 198 courses need more than one meeting.
+MATH 1110 has 24 options, not 8 sections. And ECON 3030's lecture is Tuesday /
+Thursday while every one of its discussion sections is Friday-only — so for
+anyone wanting Fridays free, that course does not fit, which a lecture-only model
+would get wrong.
+
 **Known gaps in the converter:**
 
-- Only the primary meeting (lecture or seminar) is kept. Courses with a required
-  discussion or lab section are scheduled on their lecture time alone, so the
-  discussion could still collide with something. This is the biggest correctness
-  hole and the next thing worth fixing.
 - Courses with no published meeting time — independent study, research credit —
   are dropped. 19 of them in the current pull.
+- 9 courses have a required component with no published time. The course is still
+  offered, with the components that do have times, and flagged in the shortlist
+  so you know something isn't being scheduled.
+- Options are capped at 60 per course, which only bites on courses with many
+  lecture × discussion combinations.
 - Graduate courses are filtered out.
 
 ## Status
 
-v2 built and deployed.
+v3 built and deployed.
 
 - Course search over real roster data, with credits, instructor, section
   numbers and open/closed status
-- Conflict solver: all valid schedules from a shortlist, respecting time window,
-  free days, credit range and pinned courses
+- Conflict solver over lecture + discussion + lab combinations, respecting time
+  window, free days, credit range and pinned courses
 - Ranking by late starts, compact days, fewest days on campus, or workload
 - Prelim collision detection, flagging 3+ prelims in one week
 - Weekly grid on desktop, day-by-day list on mobile
 - Everything persists in the browser
 
-**Next:** discussion and lab sections (see gaps above), then the social layer —
-contributed difficulty ratings and prelim dates. The cold-start problem in the
-section above is still unsolved, and it's the thing to think about before
-building v4.
+**Next:** the social layer — contributed difficulty ratings and prelim dates. The
+cold-start problem above is still unsolved, and it's the thing to think about
+before building that.
