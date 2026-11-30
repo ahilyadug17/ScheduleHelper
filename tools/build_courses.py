@@ -163,6 +163,14 @@ def main():
                 "opts": opts,
             })
 
+    # the same subject may be supplied twice (re-downloaded); keep the richer copy
+    best = {}
+    for c in courses:
+        prev = best.get(c["code"])
+        if prev is None or len(c["opts"]) > len(prev["opts"]):
+            best[c["code"]] = c
+    dupes = len(courses) - len(best)
+    courses = list(best.values())
     courses.sort(key=lambda x: x["code"])
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"term": "SP27", "courses": courses}, f, separators=(",", ":"))
@@ -176,7 +184,7 @@ def main():
     print("by subject:", ", ".join(f"{k} {v}" for k, v in sorted(subj.items())))
     print(f"{multi} courses need more than one meeting per option (lecture + discussion/lab)")
     print(f"{partials} courses have a required component with no published time")
-    print(f"dropped {skipped} with nothing schedulable")
+    print(f"dropped {skipped} with nothing schedulable, {dupes} duplicate listings merged")
     print(f"{tot_opts} options total, max {max(len(c['opts']) for c in courses)} for one course")
 
 

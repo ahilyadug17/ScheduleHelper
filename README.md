@@ -166,8 +166,7 @@ Keep it boring.
 
 ## Refreshing the course data
 
-The page ships with the course data baked in, so it works even when opened
-straight from disk. Two steps to update it, both in `tools/`:
+The page loads `courses.json` at startup. Two steps to update it:
 
 ```bash
 # 1. download the roster (run this on your own machine, one subject at a time)
@@ -177,19 +176,27 @@ for S in AEM ECON MATH STSCI ASIAN; do
   sleep 1
 done
 
-# 2. convert and rebuild
+# 2. convert
 python3 -I tools/build_courses.py courses.json ~/Downloads/roster/*.json
-python3 -I tools/build_app.py index.template.html courses.json index.html
 ```
 
-Edit `index.template.html`, never `index.html` — the latter is generated and
-your changes to it get overwritten on the next build.
+That's it — no build step for the page. `index.html` is edited directly.
 
 The one-second `sleep` is not optional: Cornell's API docs ask for no more than
 one request per second.
 
-**Current data:** spring 2027 (`SP27`), 198 undergraduate courses, 265 sections,
-across AEM, ECON, MATH, STSCI and ASIAN.
+**Current data:** spring 2027 (`SP27`), 633 undergraduate courses, 1,585
+scheduling options, across AEM, AMST, ANTHR, ARTH, ASIAN, BIOG, BIOMG, CHEM,
+COMM, CS, ECON, ENGL, GOVT, HADM, HIST, MATH and STSCI.
+
+Supplying the same subject twice is fine — duplicate course codes are merged,
+keeping whichever copy has more scheduling options.
+
+**One consequence of fetching the data rather than embedding it:** a page opened
+straight from disk (`file://`) can't read a file sitting next to it in most
+browsers, so course search needs the hosted version. The page says so plainly
+when the fetch fails, and manual course entry still works. Serve it locally with
+`python3 -m http.server` from this folder if you want search to work offline.
 
 ### How a course is modeled
 
@@ -202,7 +209,7 @@ of one section per required component, within a single enrollment group, that
 doesn't collide with itself. The solver treats an option as atomic — pick it and
 you've committed to every meeting in it.
 
-That makes a real difference. 50 of the 198 courses need more than one meeting.
+That makes a real difference. 148 of the 633 courses need more than one meeting.
 MATH 1110 has 24 options, not 8 sections. And ECON 3030's lecture is Tuesday /
 Thursday while every one of its discussion sections is Friday-only — so for
 anyone wanting Fridays free, that course does not fit, which a lecture-only model
@@ -211,8 +218,8 @@ would get wrong.
 **Known gaps in the converter:**
 
 - Courses with no published meeting time — independent study, research credit —
-  are dropped. 19 of them in the current pull.
-- 9 courses have a required component with no published time. The course is still
+  are dropped. 80 of them in the current pull.
+- 23 courses have a required component with no published time. The course is still
   offered, with the components that do have times, and flagged in the shortlist
   so you know something isn't being scheduled.
 - Options are capped at 60 per course, which only bites on courses with many
